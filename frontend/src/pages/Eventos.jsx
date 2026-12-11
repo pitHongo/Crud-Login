@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react'
 import Navbar from '../components/Navbar'
 import EventoDetalle from '../components/EventoDetalle'
 import { pedir, mensajeError } from '../api'
-import { fechaCorta, ESTADOS } from '../formato'
+import { dinero, fechaCorta, ESTADOS, CATEGORIAS } from '../formato'
 
-const VACIO = { nombre: '', fecha: '', recinto: '' }
+const VACIO = {
+  nombre: '', fecha: '', recinto: '', categoria: 'profesional',
+  costo_peleadores: '', costo_recinto: '', costo_publicidad: '', porcentaje_minimo_inversion: '10',
+}
 
 export default function Eventos() {
   const [eventos, setEventos] = useState([])
@@ -41,7 +44,11 @@ export default function Eventos() {
     if (!form.nombre.trim() || !form.fecha || !form.recinto) { setError('Completa todos los campos.'); return }
     const r = await pedir('/eventos/', {
       metodo: 'POST',
-      cuerpo: { nombre: form.nombre.trim(), fecha: form.fecha, recinto: Number(form.recinto) },
+      cuerpo: {
+        nombre: form.nombre.trim(), fecha: form.fecha, recinto: Number(form.recinto), categoria: form.categoria,
+        costo_peleadores: form.costo_peleadores || 0, costo_recinto: form.costo_recinto || 0,
+        costo_publicidad: form.costo_publicidad || 0, porcentaje_minimo_inversion: form.porcentaje_minimo_inversion || 10,
+      },
     })
     if (!r.ok) { setError(mensajeError(r.data)); return }
     setError('')
@@ -77,6 +84,13 @@ export default function Eventos() {
           <option value="">Recinto...</option>
           {recintosDeCiudad.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
         </select>
+        <select name="categoria" value={form.categoria} onChange={cambiar}>
+          {Object.entries(CATEGORIAS).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+        </select>
+        <input name="costo_peleadores" type="number" min="0" step="0.01" placeholder="Costo peleadores ($)" value={form.costo_peleadores} onChange={cambiar} />
+        <input name="costo_recinto" type="number" min="0" step="0.01" placeholder="Costo recinto ($)" value={form.costo_recinto} onChange={cambiar} />
+        <input name="costo_publicidad" type="number" min="0" step="0.01" placeholder="Costo publicidad ($)" value={form.costo_publicidad} onChange={cambiar} />
+        <input name="porcentaje_minimo_inversion" type="number" min="1" max="100" step="0.01" placeholder="% mínimo de inversión" value={form.porcentaje_minimo_inversion} onChange={cambiar} />
         <button type="submit">Crear evento</button>
       </form>
 
@@ -87,8 +101,8 @@ export default function Eventos() {
           <table className="tabla">
             <thead>
               <tr>
-                <th>Evento</th><th>Fecha</th><th>Recinto</th><th>Estado</th>
-                <th className="num">Asistencia</th><th className="num">Acciones</th>
+                <th>Evento</th><th>Fecha</th><th>Recinto</th><th>Categoría</th><th>Estado</th>
+                <th className="num">Costo total</th><th className="num">Inversores</th><th className="num">Asistencia</th><th className="num">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -97,7 +111,10 @@ export default function Eventos() {
                   <td>{ev.nombre}</td>
                   <td>{fechaCorta(ev.fecha)}</td>
                   <td>{ev.recinto_nombre}</td>
+                  <td>{ev.categoria_nombre}</td>
                   <td><span className={`estado estado-${ev.estado}`}>{ESTADOS[ev.estado]}</span></td>
+                  <td className="num">{dinero(ev.costo_total)}</td>
+                  <td className="num">{ev.inversores} ({ev.porcentaje_invertido} %)</td>
                   <td className="num">{ev.asistencia.toLocaleString('en-US')}</td>
                   <td className="num acciones">
                     <button className="btn-estado" onClick={() => setSeleccionado(ev.id)}>Gestionar</button>

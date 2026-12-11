@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import Navbar from '../components/Navbar'
 import { pedir, mensajeError } from '../api'
-import { dinero, porcentaje, fechaCorta } from '../formato'
+import { dinero, porcentaje, fechaCorta, roiTexto, claseRoi } from '../formato'
 
 // Filas de la tabla. Las que tienen "campo" resaltan en verde el mejor (mayor) valor.
 const FILAS = [
@@ -15,6 +15,12 @@ const FILAS = [
   { etiqueta: 'Ingresos por merchandising', campo: 'ingresos_merch', valor: e => dinero(e.ingresos_merch) },
   { etiqueta: 'Ingresos totales', campo: 'ingresos_totales', valor: e => dinero(e.ingresos_totales) },
   { etiqueta: 'Ingreso por asistente', campo: 'ingreso_por_asistente', valor: e => dinero(e.ingreso_por_asistente, 2) },
+  { etiqueta: 'Categoría', valor: e => e.categoria },
+  { etiqueta: 'Costo total', valor: e => dinero(e.costo_total) },
+  { etiqueta: 'Utilidad', campo: 'utilidad', valor: e => dinero(e.utilidad) },
+  { etiqueta: 'ROI', campo: 'roi', valor: e => <span className={claseRoi(e.roi)}>{roiTexto(e.roi)}</span> },
+  { etiqueta: 'Inversores', campo: 'inversores', valor: e => e.inversores },
+  { etiqueta: '% del costo financiado', campo: 'porcentaje_invertido', valor: e => porcentaje(e.porcentaje_invertido) },
 ]
 
 export default function Comparar() {
@@ -43,6 +49,10 @@ export default function Comparar() {
     setError('')
     setResultado(r.data)
   }
+
+  // Conclusión: qué evento tuvo mejor ROI (solo cuentan los que tienen costos cargados).
+  const conRoi = (resultado || []).filter(ev => ev.roi !== null).sort((a, b) => b.roi - a.roi)
+  const conclusion = conRoi.length ? { mejor: conRoi[0], peor: conRoi.length > 1 ? conRoi[conRoi.length - 1] : null } : null
 
   return (
     <div className="contenedor ancho">
@@ -80,7 +90,8 @@ export default function Comparar() {
               </thead>
               <tbody>
                 {FILAS.map(fila => {
-                  const mejor = fila.campo ? Math.max(...resultado.map(ev => ev[fila.campo])) : null
+                  const valores = fila.campo ? resultado.map(ev => ev[fila.campo]).filter(v => v !== null) : []
+                  const mejor = valores.length ? Math.max(...valores) : null
                   return (
                     <tr key={fila.etiqueta}>
                       <td>{fila.etiqueta}</td>
@@ -95,6 +106,20 @@ export default function Comparar() {
               </tbody>
             </table>
           </div>
+          {conclusion && (
+            <div className="panel">
+              <h3 className="subtitulo">Conclusión para el inversor</h3>
+              <p className="datos">
+                Mejor retorno: <strong>{conclusion.mejor.nombre}</strong> con un ROI de <strong>{roiTexto(conclusion.mejor.roi)}</strong>
+                {' '}(utilidad de {dinero(conclusion.mejor.utilidad)} sobre {dinero(conclusion.mejor.costo_total)} de costos).
+                {conclusion.peor && <> Menor retorno: <strong>{conclusion.peor.nombre}</strong> ({roiTexto(conclusion.peor.roi)}).</>}
+              </p>
+              <p className="datos">
+                Un evento puede llenar más el recinto y aun así rendir menos si sus costos son altos:
+                el ROI compara lo que se ganó contra lo que costó producirlo.
+              </p>
+            </div>
+          )}
           <p className="cambiar">Verde: mejor valor entre los eventos comparados.</p>
         </>
       )}

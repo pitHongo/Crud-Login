@@ -1,21 +1,29 @@
 import { useState, useEffect } from 'react'
 import { pedir, mensajeError } from '../api'
-import { dinero, porcentaje, fechaCorta, nivelOcupacion, ESTADOS } from '../formato'
+import { dinero, porcentaje, fechaCorta, nivelOcupacion, roiTexto, claseRoi, ESTADOS, CATEGORIAS } from '../formato'
 
 const VENTA_VACIA = { tipo: 'entrada', descripcion: '', cantidad: '1', precio: '' }
 const TIPOS = { entrada: 'Entrada', merchandising: 'Merchandising' }
+
+// Datos de costos e inversión del evento, como texto para los inputs.
+const datosCostos = ev => ({
+  categoria: ev.categoria, costo_peleadores: String(Number(ev.costo_peleadores)), costo_recinto: String(Number(ev.costo_recinto)),
+  costo_publicidad: String(Number(ev.costo_publicidad)), porcentaje_minimo_inversion: String(Number(ev.porcentaje_minimo_inversion)),
+})
 
 // Panel para gestionar un evento: asistencia, ventas y estado.
 export default function EventoDetalle({ evento, aforo, alCambiar, alCerrar }) {
   const [asistencia, setAsistencia] = useState(String(evento.asistencia))
   const [ventas, setVentas] = useState([])
   const [venta, setVenta] = useState(VENTA_VACIA)
+  const [costos, setCostos] = useState(datosCostos(evento))
   const [error, setError] = useState('')
 
   // Al elegir otro evento: reinicia el panel y carga sus ventas.
   useEffect(() => {
     setAsistencia(String(evento.asistencia))
     setVenta(VENTA_VACIA)
+    setCostos(datosCostos(evento))
     setError('')
     leerVentas()
   }, [evento.id])
@@ -60,12 +68,24 @@ export default function EventoDetalle({ evento, aforo, alCambiar, alCerrar }) {
     leerVentas()
   }
 
+  async function guardarCostos(e) {
+    e.preventDefault()
+    await actualizar({
+      categoria: costos.categoria, costo_peleadores: costos.costo_peleadores || 0, costo_recinto: costos.costo_recinto || 0,
+      costo_publicidad: costos.costo_publicidad || 0, porcentaje_minimo_inversion: costos.porcentaje_minimo_inversion || 10,
+    })
+  }
+
+  const cambiarCostos = e => setCostos({ ...costos, [e.target.name]: e.target.value })
   const cambiarVenta = e => setVenta({ ...venta, [e.target.name]: e.target.value })
   const suma = tipo => ventas.filter(v => v.tipo === tipo).reduce((total, v) => total + Number(v.monto), 0)
   const entradas = suma('entrada')
   const entradasVendidas = ventas.filter(v => v.tipo === 'entrada').reduce((total, v) => total + v.cantidad, 0)
   const totalLinea = Number(venta.cantidad || 0) * Number(venta.precio || 0)   // vista previa del total de la venta
   const merch = suma('merchandising')
+  const costoTotal = Number(costos.costo_peleadores || 0) + Number(costos.costo_recinto || 0) + Number(costos.costo_publicidad || 0)
+  const utilidad = entradas + merch - costoTotal
+  const roi = costoTotal > 0 ? (utilidad / costoTotal) * 100 : null   // ROI = utilidad / costo total × 100
   const ocupacion = aforo ? (Number(asistencia || 0) / aforo) * 100 : 0
 
   return (
@@ -88,6 +108,23 @@ export default function EventoDetalle({ evento, aforo, alCambiar, alCerrar }) {
       <p className="datos">
         Ocupación calculada: <strong>{porcentaje(ocupacion)}</strong> · Nivel:{' '}
         <span className={`nivel nivel-${nivelOcupacion(ocupacion).toLowerCase()}`}>{nivelOcupacion(ocupacion)}</span>
+      </p>
+
+      <h3 className="subtitulo">Costos e inversión</h3>
+      <form className="formulario" onSubmit={guardarCostos}>
+        <select name="categoria" value={costos.categoria} onChange={cambiarCostos}>
+          {Object.entries(CATEGORIAS).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+        </select>
+        <input name="costo_peleadores" type="number" min="0" step="0.01" placeholder="Costo peleadores ($)" value={costos.costo_peleadores} onChange={cambiarCostos} />
+        <input name="costo_recinto" type="number" min="0" step="0.01" placeholder="Costo recinto ($)" value={costos.costo_recinto} onChange={cambiarCostos} />
+        <input name="costo_publicidad" type="number" min="0" step="0.01" placeholder="Costo publicidad ($)" value={costos.costo_publicidad} onChange={cambiarCostos} />
+        <input name="porcentaje_minimo_inversion" type="number" min="1" max="100" step="0.01" placeholder="% mínimo de inversión" value={costos.porcentaje_minimo_inversion} onChange={cambiarCostos} />
+        <button type="submit">Guardar costos</button>
+      </form>
+      <p className="datos">
+        Costo total: <strong>{dinero(costoTotal, 2)}</strong> · Utilidad (ingresos − costos): <strong>{dinero(utilidad, 2)}</strong> ·
+        ROI: <strong className={claseRoi(roi)}>{roiTexto(roi)}</strong> ·
+        Inversores: <strong>{evento.inversores}</strong> ({evento.porcentaje_invertido} % del costo financiado)
       </p>
 
       <h3 className="subtitulo">Ventas del evento</h3>

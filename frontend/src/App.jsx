@@ -7,6 +7,8 @@ import Comparar from './pages/Comparar'
 import Eventos from './pages/Eventos'
 import Recintos from './pages/Recintos'
 import Gimnasios from './pages/Gimnasios'
+import Inversiones from './pages/Inversiones'
+import Recomendaciones from './pages/Recomendaciones'
 import ProtectedRoute from './components/ProtectedRoute'
 
 export default function App() {
@@ -36,6 +38,10 @@ export default function App() {
         <Route path="/eventos" element={<ProtectedRoute><Eventos /></ProtectedRoute>} />
         <Route path="/recintos" element={<ProtectedRoute><Recintos /></ProtectedRoute>} />
         <Route path="/gimnasios" element={<ProtectedRoute><Gimnasios /></ProtectedRoute>} />
+
+        {/* Módulos del inversor: su historial y las recomendaciones según ese historial */}
+        <Route path="/inversiones" element={<ProtectedRoute><Inversiones /></ProtectedRoute>} />
+        <Route path="/recomendaciones" element={<ProtectedRoute><Recomendaciones /></ProtectedRoute>} />
       </Routes>
     </BrowserRouter>
   )

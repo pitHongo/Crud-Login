@@ -1,7 +1,7 @@
 body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; background: #121212; color: #fff; margin: 0; display: flex; justify-content: center; padding: 40px 20px; }
 .contenedor { background: #1e1e1e; width: 100%; max-width: 650px; padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 h1, h3 { text-align: center; color: #e50914; margin-top: 0; }
-.formulario { display: flex; gap: 10px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #333; }
+.formulario { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #333; }
 .columna { flex-direction: column; }
 input { flex: 1; width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #444; border-radius: 6px; background: #2a2a2a; color: #fff; font-size: 14px; }
 input:focus { outline: none; border-color: #e50914; }
@@ -52,6 +52,12 @@ select:focus { outline: none; border-color: #e50914; }
 .nivel-alta { background: #12301a; color: #8aff9d; }
 .nivel-media { background: #3b3011; color: #ffd24d; }
 .nivel-baja { background: #3b1114; color: #ff8a8a; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 25px; }
+.tarjeta { background: #252525; border: 1px solid #333; border-radius: 10px; padding: 16px; }
+.tarjeta h3 { margin: 0 0 4px; }
+.tarjeta ul { margin: 10px 0; padding-left: 18px; color: #bbb; font-size: 13px; }
+.tarjeta .aviso { background: #3b3011; color: #ffd24d; padding: 8px 10px; border-radius: 6px; font-size: 13px; margin: 8px 0; }
+.tarjeta .acciones { margin-top: 10px; }
 .positivo { color: #4caf50; }
 .negativo { color: #f44336; }
 .panel { background: #252525; border: 1px solid #333; border-radius: 10px; padding: 20px; margin-top: 10px; }

@@ -3,11 +3,14 @@ import { sesion } from '../api'
 
 const TODOS = ['administrador', 'organizador', 'inversor']
 const GESTION = ['administrador', 'organizador']
+const INVERSOR = ['inversor']
 
 // Opciones del menú. Cada una indica qué roles la pueden ver.
 const OPCIONES = [
   { ruta: '/rendimiento', texto: 'Rendimiento', roles: TODOS },
   { ruta: '/comparar', texto: 'Comparar', roles: TODOS },
+  { ruta: '/recomendaciones', texto: 'Recomendaciones', roles: INVERSOR },
+  { ruta: '/inversiones', texto: 'Mis inversiones', roles: INVERSOR },
   { ruta: '/eventos', texto: 'Eventos', roles: GESTION },
   { ruta: '/recintos', texto: 'Recintos', roles: GESTION },
   { ruta: '/gimnasios', texto: 'Gimnasios', roles: GESTION },

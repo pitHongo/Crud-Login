@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import Navbar from '../components/Navbar'
 import { pedir, mensajeError } from '../api'
-import { dinero, porcentaje, fechaCorta } from '../formato'
+import { dinero, porcentaje, fechaCorta, roiTexto, claseRoi } from '../formato'
 
 const SIN_FILTROS = { desde: '', hasta: '', ciudad: '', recinto: '', evento: '' }
 
@@ -87,6 +87,9 @@ export default function Rendimiento() {
             <div className="kpi"><span>Ocupación promedio</span><strong>{porcentaje(datos.resumen.ocupacion_promedio)}</strong></div>
             <div className="kpi"><span>Ingresos totales</span><strong>{dinero(datos.resumen.ingresos_totales)}</strong></div>
             <div className="kpi"><span>Ingreso por asistente</span><strong>{dinero(datos.resumen.ingreso_por_asistente, 2)}</strong></div>
+            <div className="kpi"><span>Costos totales</span><strong>{dinero(datos.resumen.costos_totales)}</strong></div>
+            <div className="kpi"><span>Utilidad total</span><strong>{dinero(datos.resumen.utilidad_total)}</strong></div>
+            <div className="kpi"><span>ROI global</span><strong className={claseRoi(datos.resumen.roi_global)}>{roiTexto(datos.resumen.roi_global)}</strong></div>
           </div>
 
           {datos.eventos.length === 0 ? (
@@ -100,7 +103,8 @@ export default function Rendimiento() {
                     <tr>
                       <th>Evento</th><th>Fecha</th><th>Recinto</th>
                       <th className="num">Asistencia / Aforo</th><th className="num">Ocupación</th>
-                      <th>Nivel</th><th className="num">Ingresos</th><th className="num">vs. promedio</th>
+                      <th>Nivel</th><th>Categoría</th><th className="num">Ingresos</th><th className="num">ROI</th>
+                      <th className="num">Inversores</th><th className="num">vs. promedio</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -112,7 +116,10 @@ export default function Rendimiento() {
                         <td className="num">{e.asistencia.toLocaleString('en-US')} / {e.aforo.toLocaleString('en-US')}</td>
                         <td className="num">{porcentaje(e.ocupacion)}</td>
                         <td><span className={`nivel nivel-${e.nivel.toLowerCase()}`}>{e.nivel}</span></td>
+                        <td>{e.categoria}</td>
                         <td className="num">{dinero(e.ingresos_totales)}</td>
+                        <td className={`num ${claseRoi(e.roi)}`}>{roiTexto(e.roi)}</td>
+                        <td className="num">{e.inversores} ({e.porcentaje_invertido} %)</td>
                         <td className={`num ${e.diferencia_vs_promedio >= 0 ? 'positivo' : 'negativo'}`}>
                           {e.diferencia_vs_promedio > 0 ? '+' : ''}{e.diferencia_vs_promedio} pp
                         </td>
@@ -143,7 +150,7 @@ export default function Rendimiento() {
                   </tbody>
                 </table>
               </div>
-              <p className="cambiar">pp = puntos porcentuales respecto a la ocupación promedio del período.</p>
+              <p className="cambiar">pp = puntos porcentuales respecto a la ocupación promedio del período. ROI = (ingresos − costos) ÷ costos.</p>
             </>
           )}
         </>
