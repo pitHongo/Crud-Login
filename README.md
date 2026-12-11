@@ -42,9 +42,15 @@ Solo los eventos en estado **Realizado** entran al análisis.
 | **Ingreso por asistente** | `ingresos totales ÷ asistencia` |
 | **Diferencia vs. promedio** | Ocupación del evento menos la ocupación promedio del período, en puntos porcentuales (pp) |
 | **Ranking de recintos** | Recintos ordenados por ocupación promedio de sus eventos |
+| **Costo total** | Costo de peleadores + costo del recinto + costo de publicidad del evento |
+| **Utilidad** | `ingresos totales − costo total` |
+| **ROI** | `utilidad ÷ costo total × 100` (retorno de la inversión) |
+| **Ganancia de un inversor** | Su % invertido × la utilidad del evento |
 
 - **Filtros:** fecha de inicio, fecha de fin, ciudad, recinto y evento (los selectores dependen entre sí).
 - **Comparar:** permite elegir de **2 a 3 eventos** y ver sus métricas lado a lado.
+- **Inversores:** cada evento tiene **categoría** (Profesional, Amateur, Título / Cinturón), costos y un **% mínimo de inversión**. El inversor invierte un porcentaje del costo del evento (nunca por debajo del mínimo ni por encima del cupo libre) y guarda su **historial** con ganancia y ROI.
+- **Recomendaciones:** compara el historial del inversor con los eventos Programados. Sugiere los de categorías donde su ROI promedio fue positivo y cuyo mínimo cabe en lo que suele invertir, con el % sugerido. Explica por qué descarta los demás y avisa si un evento tiene poca publicidad (menos del 10 % de su costo).
 - **Ventas:** cada venta se registra con *cantidad* y *precio por unidad*; el total se calcula solo (`cantidad × precio`). Las entradas vendidas no pueden superar el aforo del recinto.
 
 ## ⚙️ Características de la aplicación
@@ -62,7 +68,7 @@ Solo los eventos en estado **Realizado** entran al análisis.
 |---|---|
 | **Administrador** | Todo: gestiona recintos, gimnasios, eventos, ventas y peleadores. Se crea desde el admin de Django (superusuario). |
 | **Organizador** | Gestiona eventos, ventas, gimnasios y peleadores; consulta recintos, rendimiento y comparación. |
-| **Inversor** | Solo consulta Rendimiento y Comparar. |
+| **Inversor** | Consulta Rendimiento y Comparar, invierte en eventos Programados, ve su historial (Mis inversiones) y recibe Recomendaciones. |
 
 ## 🧱 Patrón Arquitectónico MVC
 
@@ -70,7 +76,7 @@ La aplicación está diseñada siguiendo estricta separación de responsabilidad
 
 | Capa | Archivos principales | Qué hace |
 |---|---|---|
-| **Modelo (M)** | `backend/torneo/models.py` | Define las tablas SQLite y las reglas de los datos (Perfil, Gimnasio, Peleador, Recinto, Evento, Venta). |
+| **Modelo (M)** | `backend/torneo/models.py` | Define las tablas y las reglas de los datos (Perfil, Gimnasio, Peleador, Recinto, Evento, Venta, Inversion). |
 | **Vista (V)** | `frontend/src/pages/` | La interfaz gráfica en React. Muestra los datos y captura las acciones del usuario. |
 | **Controlador (C)** | `backend/torneo/views.py`, `servicios.py`, `permisos.py` | La lógica (API). Recibe peticiones, valida permisos, calcula las métricas y responde a la Vista. |
 
@@ -102,7 +108,7 @@ ProyectoIngenieraWebReal/
 │       ├── validadores.py        # Validaciones de cédula y celular
 │       ├── serializers.py        # Modelo <-> JSON y reglas de negocio
 │       ├── permisos.py           # Permisos por rol
-│       ├── servicios.py          # Cálculo de métricas de rendimiento
+│       ├── servicios.py          # Métricas de rendimiento, ROI y recomendador
 │       ├── views.py              # Endpoints de la API
 │       ├── urls.py               # Rutas de la API
 │       ├── admin.py              # Panel de administración de Django
@@ -110,7 +116,7 @@ ProyectoIngenieraWebReal/
 │       └── management/commands/cargar_demo.py   # Datos de ejemplo
 └── frontend/                     # Vista (React + Vite)
     └── src/
-        ├── pages/                # Login, Registro, Rendimiento, Comparar, Eventos, Recintos, Gimnasios, Crud
+        ├── pages/                # Login, Registro, Rendimiento, Comparar, Eventos, Recintos, Gimnasios, Crud, Inversiones, Recomendaciones
         ├── components/           # Navbar, ProtectedRoute, EventoDetalle
         ├── api.js                # Llamadas a la API y manejo de sesión
         └── formato.js            # Formato de dinero, porcentajes y fechas
@@ -154,7 +160,7 @@ npm run dev
 Dirígete a tu navegador y entra a: [http://localhost:5173/](http://localhost:5173/)
 
 ### 5. Datos de ejemplo
-`python manage.py cargar_demo` crea 3 gimnasios, 3 recintos y 4 eventos Realizados (A, B, C y D). Con ellos el análisis completo da **4 eventos**, ocupación promedio de **70.1 %**, ingresos por **$780,800** e ingreso por asistente de **$19.87**.
+`python manage.py cargar_demo` crea 3 gimnasios, 3 recintos, 4 eventos Realizados (A, B, C y D), 4 eventos Programados (E, F, G y H) y 2 inversores de prueba con historial (`inversor_demo` e `inversor_demo2`, contraseña `Demo12345`). Con los eventos realizados el análisis completo da **4 eventos**, ocupación promedio de **70.1 %**, ingresos por **$780,800**, ingreso por asistente de **$19.87**, costos por **$586,000** y un ROI global de **33.2 %**.
 Para crear usuarios Organizador o Inversor usa la pantalla de registro (la cédula debe ser válida, por ejemplo `1710034065`).
 
 ## 🔌 API del backend
@@ -170,6 +176,10 @@ Base: `http://localhost:8000/api/`. Todas las rutas (excepto registro y login) r
 | `/eventos/` | CRUD de eventos | Administrador y Organizador |
 | `/ventas/?evento=<id>` | CRUD de ventas de un evento | Administrador y Organizador |
 | `/gimnasios/` | CRUD de gimnasios | Administrador y Organizador |
+| `GET /eventos-abiertos/` | Eventos Programados abiertos a inversión | Cualquier usuario con sesión |
+| `/inversiones/` | Crear (solo Inversor), consultar y cancelar inversiones | Inversor (las suyas); Administrador y Organizador solo consultan |
+| `GET /mis-inversiones/` | Historial del inversor con ganancia y ROI | Inversor |
+| `GET /recomendaciones/` | Eventos sugeridos según su historial y los descartados con motivo | Inversor |
 | `/peleadores/` | CRUD de peleadores | Usuarios con sesión |
 
 ## ☁️ Despliegue
