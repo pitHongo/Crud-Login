@@ -25,3 +25,19 @@ class LeenTodosEscribeAdministrador(BasePermission):
         if request.method in SAFE_METHODS:
             return request.user.is_authenticated
         return rol_de(request.user) == Perfil.ADMINISTRADOR
+
+
+# Inversiones: todos con sesión las consultan, pero solo el Inversor invierte o cancela.
+class InversorEscribe(BasePermission):
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return request.user.is_authenticated
+        return rol_de(request.user) == Perfil.INVERSOR
+
+
+# Pantallas propias del inversor (mis inversiones, recomendaciones).
+class SoloInversor(BasePermission):
+    message = "Esta sección es solo para inversores."
+
+    def has_permission(self, request, view):
+        return rol_de(request.user) == Perfil.INVERSOR

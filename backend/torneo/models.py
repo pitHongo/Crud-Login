@@ -1,6 +1,8 @@
 # MODELO (M): define las tablas de la base de datos.
 from django.contrib.auth.models import User
-from django.core.validators import MinValueValidator
+from decimal import Decimal
+
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from .validadores import validar_cedula, validar_celular
@@ -74,11 +76,36 @@ class Evento(models.Model):
         (CANCELADO, "Cancelado"),
     ]
 
+    PROFESIONAL = "profesional"
+    AMATEUR = "amateur"
+    TITULO = "titulo"
+    CATEGORIAS = [
+        (PROFESIONAL, "Profesional"),
+        (AMATEUR, "Amateur"),
+        (TITULO, "Título / Cinturón"),
+    ]
+
     nombre = models.CharField(max_length=120)
     fecha = models.DateField()
     recinto = models.ForeignKey(Recinto, on_delete=models.PROTECT, related_name="eventos")
     estado = models.CharField(max_length=12, choices=ESTADOS, default=PROGRAMADO)
     asistencia = models.PositiveIntegerField(default=0)
+    # Tipo de evento: el recomendador lo compara con el historial del inversor.
+    categoria = models.CharField(max_length=12, choices=CATEGORIAS, default=PROFESIONAL)
+    # Costos del evento: con ellos se calcula el retorno de la inversión (ROI).
+    costo_peleadores = models.DecimalField(max_digits=10, decimal_places=2, default=0,
+                                           validators=[MinValueValidator(0)])
+    costo_recinto = models.DecimalField(max_digits=10, decimal_places=2, default=0,
+                                        validators=[MinValueValidator(0)])
+    costo_publicidad = models.DecimalField(max_digits=10, decimal_places=2, default=0,
+                                           validators=[MinValueValidator(0)])
+    # Mínimo (% del costo total del evento) que debe invertir cada inversor.
+    porcentaje_minimo_inversion = models.DecimalField(max_digits=5, decimal_places=2, default=10,
+                                                      validators=[MinValueValidator(1), MaxValueValidator(100)])
+
+    @property
+    def costo_total(self):
+        return self.costo_peleadores + self.costo_recinto + self.costo_publicidad
 
     def __str__(self):
         return f"{self.nombre} - {self.fecha}"
@@ -110,3 +137,19 @@ class Venta(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()} - {self.monto} ({self.evento})"
+
+
+# Inversión de un inversor en un evento: el porcentaje del costo total del evento que financia.
+# Su ganancia es ese mismo porcentaje de la utilidad del evento (ingresos - costos).
+class Inversion(models.Model):
+    inversor = models.ForeignKey(User, on_delete=models.CASCADE, related_name="inversiones")
+    evento = models.ForeignKey(Evento, on_delete=models.CASCADE, related_name="inversiones")
+    porcentaje = models.DecimalField(max_digits=5, decimal_places=2,
+                                     validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(100)])
+    fecha = models.DateField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["inversor", "evento"], name="una_inversion_por_evento")]
+
+    def __str__(self):
+        return f"{self.inversor.username} - {self.porcentaje}% ({self.evento})"

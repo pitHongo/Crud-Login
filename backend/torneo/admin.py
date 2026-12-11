@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Evento, Gimnasio, Peleador, Perfil, Recinto, Venta
+from .models import Evento, Gimnasio, Inversion, Peleador, Perfil, Recinto, Venta
 
 @admin.register(Gimnasio)
 class GimnasioAdmin(admin.ModelAdmin):
@@ -31,7 +31,14 @@ class VentaInline(admin.TabularInline):
 
 @admin.register(Evento)
 class EventoAdmin(admin.ModelAdmin):
-    list_display = ('id', 'nombre', 'fecha', 'recinto', 'estado', 'asistencia')
-    list_filter = ('estado', 'recinto')
+    list_display = ('id', 'nombre', 'fecha', 'recinto', 'categoria', 'estado', 'asistencia', 'costo_total')
+    list_filter = ('estado', 'categoria', 'recinto')
     search_fields = ('nombre',)
     inlines = [VentaInline]
+
+
+@admin.register(Inversion)
+class InversionAdmin(admin.ModelAdmin):
+    list_display = ('id', 'inversor', 'evento', 'porcentaje', 'fecha')
+    list_filter = ('evento',)
+    search_fields = ('inversor__username', 'evento__nombre')

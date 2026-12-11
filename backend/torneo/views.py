@@ -12,9 +12,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from . import servicios
-from .models import Evento, Gimnasio, Peleador, Perfil, Recinto, Venta
-from .permisos import AdministradorOOrganizador, LeenTodosEscribeAdministrador, rol_de
-from .serializers import (EventoSerializer, GimnasioSerializer, PeleadorSerializer,
+from .models import Evento, Gimnasio, Inversion, Peleador, Perfil, Recinto, Venta
+from .permisos import (AdministradorOOrganizador, InversorEscribe, LeenTodosEscribeAdministrador,
+                       SoloInversor, rol_de)
+from .serializers import (EventoSerializer, GimnasioSerializer, InversionSerializer, PeleadorSerializer,
                           RecintoSerializer, VentaSerializer)
 
 
@@ -133,7 +134,7 @@ class RecintoViewSet(viewsets.ModelViewSet):
 
 # Eventos: los gestionan el Administrador y el Organizador.
 class EventoViewSet(viewsets.ModelViewSet):
-    queryset = Evento.objects.select_related("recinto").order_by("-fecha")
+    queryset = Evento.objects.select_related("recinto").prefetch_related("inversiones").order_by("-fecha")
     serializer_class = EventoSerializer
     permission_classes = [AdministradorOOrganizador]
 
@@ -147,6 +148,51 @@ class VentaViewSet(viewsets.ModelViewSet):
         ventas = Venta.objects.order_by("id")
         evento = self.request.query_params.get("evento")
         return ventas.filter(evento_id=evento) if evento and evento.isdigit() else ventas
+
+
+# Eventos abiertos a inversión (Programados): los ve cualquier usuario con sesión.
+@api_view(["GET"])
+def eventos_abiertos(request):
+    eventos = (Evento.objects.filter(estado=Evento.PROGRAMADO).select_related("recinto")
+               .prefetch_related("inversiones").order_by("fecha"))
+    return Response(EventoSerializer(eventos, many=True).data)
+
+
+# Inversiones. El inversor ve y crea las suyas (solo en eventos Programados) y las puede cancelar;
+# el Administrador y el Organizador las consultan todas.
+class InversionViewSet(viewsets.ModelViewSet):
+    serializer_class = InversionSerializer
+    permission_classes = [InversorEscribe]
+    http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def get_queryset(self):
+        inversiones = Inversion.objects.select_related("evento", "inversor").prefetch_related("evento__ventas")
+        if rol_de(self.request.user) == Perfil.INVERSOR:
+            inversiones = inversiones.filter(inversor=self.request.user)
+        return inversiones.order_by("-evento__fecha")
+
+    def perform_create(self, serializer):
+        serializer.save(inversor=self.request.user)
+
+    def destroy(self, request, *args, **kwargs):
+        inversion = self.get_object()
+        if inversion.evento.estado != Evento.PROGRAMADO:
+            return Response({"detail": "Solo puedes cancelar inversiones de eventos Programados."}, status=400)
+        return super().destroy(request, *args, **kwargs)
+
+
+# GET /api/mis-inversiones/   historial del inversor con su ganancia y ROI
+@api_view(["GET"])
+@permission_classes([SoloInversor])
+def mis_inversiones(request):
+    return Response(servicios.historial_inversor(request.user))
+
+
+# GET /api/recomendaciones/   eventos Programados que encajan con su historial
+@api_view(["GET"])
+@permission_classes([SoloInversor])
+def recomendaciones(request):
+    return Response(servicios.recomendaciones(request.user))
 
 
 def _fecha(texto):
