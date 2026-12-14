@@ -18,6 +18,20 @@ class AdministradorOOrganizador(BasePermission):
         return rol_de(request.user) in (Perfil.ADMINISTRADOR, Perfil.ORGANIZADOR)
 
 
+def puede_gestionar_evento(user, evento):
+    """El administrador gestiona cualquier evento; el organizador solo los que él creó."""
+    rol = rol_de(user)
+    if rol == Perfil.ADMINISTRADOR:
+        return True
+    return rol == Perfil.ORGANIZADOR and evento.creador_id == user.id
+
+
+# Eventos: administrador y organizador entran; todos pueden ver, pero solo el dueño (o el administrador) modifica.
+class GestionaSusEventos(AdministradorOOrganizador):
+    def has_object_permission(self, request, view, evento):
+        return request.method in SAFE_METHODS or puede_gestionar_evento(request.user, evento)
+
+
 # Recintos: todos los usuarios con sesión los pueden consultar,
 # pero solo el Administrador los crea, edita o elimina.
 class LeenTodosEscribeAdministrador(BasePermission):

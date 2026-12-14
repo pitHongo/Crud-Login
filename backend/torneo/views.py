@@ -3,18 +3,19 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db.models import ProtectedError
+from django.db.models import Case, IntegerField, ProtectedError, Value, When
 from django.utils.dateparse import parse_date
 from rest_framework import viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from . import servicios
 from .models import Evento, Gimnasio, Inversion, Peleador, Perfil, Recinto, Venta
-from .permisos import (AdministradorOOrganizador, InversorEscribe, LeenTodosEscribeAdministrador,
-                       SoloInversor, rol_de)
+from .permisos import (AdministradorOOrganizador, GestionaSusEventos, InversorEscribe,
+                       LeenTodosEscribeAdministrador, SoloInversor, puede_gestionar_evento, rol_de)
 from .serializers import (EventoSerializer, GimnasioSerializer, InversionSerializer, PeleadorSerializer,
                           RecintoSerializer, VentaSerializer)
 
@@ -132,11 +133,21 @@ class RecintoViewSet(viewsets.ModelViewSet):
             return Response({"detail": "No se puede eliminar un recinto que tiene eventos."}, status=400)
 
 
-# Eventos: los gestionan el Administrador y el Organizador.
+# Eventos: el Administrador gestiona todos; el Organizador los ve todos pero solo modifica los que él creó
+# (y en su lista aparecen primero). El creador lo pone el servidor, no se elige desde la página.
 class EventoViewSet(viewsets.ModelViewSet):
-    queryset = Evento.objects.select_related("recinto").prefetch_related("inversiones").order_by("-fecha")
     serializer_class = EventoSerializer
-    permission_classes = [AdministradorOOrganizador]
+    permission_classes = [GestionaSusEventos]
+
+    def get_queryset(self):
+        eventos = Evento.objects.select_related("recinto", "creador").prefetch_related("inversiones")
+        if rol_de(self.request.user) == Perfil.ORGANIZADOR:
+            propio = Case(When(creador=self.request.user, then=Value(0)), default=Value(1), output_field=IntegerField())
+            return eventos.annotate(propio=propio).order_by("propio", "-fecha")
+        return eventos.order_by("-fecha")
+
+    def perform_create(self, serializer):
+        serializer.save(creador=self.request.user)
 
 
 # Ventas de un evento (opcional: /api/ventas/?evento=3).
@@ -146,8 +157,23 @@ class VentaViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         ventas = Venta.objects.order_by("id")
+        if rol_de(self.request.user) == Perfil.ORGANIZADOR:
+            ventas = ventas.filter(evento__creador=self.request.user)   # solo las ventas de sus eventos
         evento = self.request.query_params.get("evento")
         return ventas.filter(evento_id=evento) if evento and evento.isdigit() else ventas
+
+    # Un organizador solo registra o mueve ventas dentro de sus propios eventos.
+    def _validar_dueno(self, evento):
+        if not puede_gestionar_evento(self.request.user, evento):
+            raise PermissionDenied("Solo puedes gestionar las ventas de los eventos que tú creaste.")
+
+    def perform_create(self, serializer):
+        self._validar_dueno(serializer.validated_data["evento"])
+        serializer.save()
+
+    def perform_update(self, serializer):
+        self._validar_dueno(serializer.validated_data.get("evento", serializer.instance.evento))
+        serializer.save()
 
 
 # Eventos abiertos a inversión (Programados): los ve cualquier usuario con sesión.
@@ -155,7 +181,7 @@ class VentaViewSet(viewsets.ModelViewSet):
 def eventos_abiertos(request):
     eventos = (Evento.objects.filter(estado=Evento.PROGRAMADO).select_related("recinto")
                .prefetch_related("inversiones").order_by("fecha"))
-    return Response(EventoSerializer(eventos, many=True).data)
+    return Response(EventoSerializer(eventos, many=True, context={"request": request}).data)
 
 
 # Inversiones. El inversor ve y crea las suyas (solo en eventos Programados) y las puede cancelar;

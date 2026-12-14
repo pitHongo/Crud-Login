@@ -2,6 +2,7 @@
 from django.db.models import Sum
 from rest_framework import serializers
 from . import servicios
+from .permisos import puede_gestionar_evento
 from .models import Evento, Gimnasio, Inversion, Peleador, Recinto, Venta
 
 
@@ -32,12 +33,28 @@ class EventoSerializer(serializers.ModelSerializer):
     costo_total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     inversores = serializers.SerializerMethodField()
     porcentaje_invertido = serializers.SerializerMethodField()
+    creador_nombre = serializers.CharField(source="creador.username", read_only=True, default=None)
+    es_mio = serializers.SerializerMethodField()
+    puede_gestionar = serializers.SerializerMethodField()
 
     class Meta:
         model = Evento
         fields = ["id", "nombre", "fecha", "recinto", "recinto_nombre", "estado", "asistencia",
                   "categoria", "categoria_nombre", "costo_peleadores", "costo_recinto", "costo_publicidad",
-                  "costo_total", "porcentaje_minimo_inversion", "inversores", "porcentaje_invertido"]
+                  "costo_total", "porcentaje_minimo_inversion", "inversores", "porcentaje_invertido",
+                  "creador_nombre", "es_mio", "puede_gestionar"]
+
+    def _usuario(self):
+        peticion = self.context.get("request")
+        return peticion.user if peticion else None
+
+    def get_es_mio(self, evento):
+        usuario = self._usuario()
+        return bool(usuario and evento.creador_id == usuario.id)
+
+    def get_puede_gestionar(self, evento):
+        usuario = self._usuario()
+        return bool(usuario and puede_gestionar_evento(usuario, evento))
 
     def get_inversores(self, evento):
         return len(evento.inversiones.all())

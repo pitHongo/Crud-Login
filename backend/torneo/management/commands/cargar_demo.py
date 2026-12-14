@@ -1,6 +1,6 @@
 # Comando: python manage.py cargar_demo
 # Carga los gimnasios, recintos, eventos de ejemplo (A-D realizados y E-H programados),
-# dos inversores de prueba y su historial de inversiones.
+# un organizador de prueba (dueño de los eventos E y F), dos inversores de prueba y su historial de inversiones.
 # Se puede ejecutar varias veces: no duplica datos.
 from datetime import date
 from decimal import Decimal
@@ -35,6 +35,8 @@ INVERSORES = {
     "inversor_demo2": [("Evento A", "10"), ("Evento B", "20"), ("Evento C", "15")],
 }
 CLAVE_DEMO = "Demo12345"
+ORGANIZADOR_DEMO = "organizador_demo"
+EVENTOS_DEL_ORGANIZADOR = ("Evento E", "Evento F")   # los demás eventos solo los gestiona el administrador
 
 # (nombre, fecha, recinto, asistencia, ventas); cada venta es (tipo, descripción, cantidad, monto)
 EVENTOS = [
@@ -79,13 +81,21 @@ class Command(BaseCommand):
                 Venta.objects.create(evento=evento, tipo=tipo, descripcion=descripcion,
                                      cantidad=cantidad, monto=Decimal(monto))
 
+        organizador, creado = User.objects.get_or_create(
+            username=ORGANIZADOR_DEMO, defaults={"email": f"{ORGANIZADOR_DEMO}@fightmetrics.com"})
+        if creado:
+            organizador.set_password(CLAVE_DEMO)
+            organizador.save()
+        Perfil.objects.get_or_create(user=organizador, defaults={"celular": "0999999999", "rol": Perfil.ORGANIZADOR})
+
         for nombre, fecha, recinto, categoria, peleadores, sede, publicidad, minimo in PROGRAMADOS:
             Evento.objects.update_or_create(
                 nombre=nombre, fecha=fecha,
                 defaults={"recinto": recintos[recinto], "estado": Evento.PROGRAMADO, "asistencia": 0,
                           "categoria": categoria, "costo_peleadores": Decimal(peleadores),
                           "costo_recinto": Decimal(sede), "costo_publicidad": Decimal(publicidad),
-                          "porcentaje_minimo_inversion": Decimal(minimo)})
+                          "porcentaje_minimo_inversion": Decimal(minimo),
+                          "creador": organizador if nombre in EVENTOS_DEL_ORGANIZADOR else None})
 
         for usuario, historial in INVERSORES.items():
             user, creado = User.objects.get_or_create(username=usuario, defaults={"email": f"{usuario}@fightmetrics.com"})
@@ -100,4 +110,5 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(
             "Datos de ejemplo cargados: 3 gimnasios, 3 recintos, 4 eventos Realizados, "
-            "4 Programados y 2 inversores de prueba (inversor_demo, inversor_demo2)."))
+            "4 Programados, 1 organizador de prueba (organizador_demo, dueño de los eventos E y F) "
+            "y 2 inversores de prueba (inversor_demo, inversor_demo2)."))

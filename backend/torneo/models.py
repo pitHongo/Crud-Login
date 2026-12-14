@@ -99,6 +99,10 @@ class Evento(models.Model):
                                         validators=[MinValueValidator(0)])
     costo_publicidad = models.DecimalField(max_digits=10, decimal_places=2, default=0,
                                            validators=[MinValueValidator(0)])
+    # Quién creó el evento. Un organizador solo gestiona los suyos; el administrador gestiona todos.
+    # Vacío en los eventos antiguos (solo el administrador los gestiona).
+    creador = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="eventos_creados")
     # Mínimo (% del costo total del evento) que debe invertir cada inversor.
     porcentaje_minimo_inversion = models.DecimalField(max_digits=5, decimal_places=2, default=10,
                                                       validators=[MinValueValidator(1), MaxValueValidator(100)])
