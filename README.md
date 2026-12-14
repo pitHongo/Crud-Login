@@ -66,8 +66,8 @@ Solo los eventos en estado **Realizado** entran al análisis.
 ## 👥 Roles y permisos
 | Rol | Qué puede hacer |
 |---|---|
-| **Administrador** | Todo: gestiona recintos, gimnasios, eventos, ventas y peleadores. Se crea desde el admin de Django (superusuario). |
-| **Organizador** | Gestiona eventos, ventas, gimnasios y peleadores; consulta recintos, rendimiento y comparación. |
+| **Administrador** | Todo: gestiona recintos, gimnasios, **cualquier evento (sin importar quién lo creó)**, ventas y peleadores. Se crea desde el admin de Django (superusuario). |
+| **Organizador** | Ve todos los eventos, pero solo modifica, elimina y registra ventas en **los eventos que él creó** (los suyos aparecen primero). Gestiona gimnasios y peleadores; consulta recintos, rendimiento y comparación. |
 | **Inversor** | Consulta Rendimiento y Comparar, invierte en eventos Programados, ve su historial (Mis inversiones) y recibe Recomendaciones. |
 
 ## 🧱 Patrón Arquitectónico MVC
@@ -160,7 +160,7 @@ npm run dev
 Dirígete a tu navegador y entra a: [http://localhost:5173/](http://localhost:5173/)
 
 ### 5. Datos de ejemplo
-`python manage.py cargar_demo` crea 3 gimnasios, 3 recintos, 4 eventos Realizados (A, B, C y D), 4 eventos Programados (E, F, G y H) y 2 inversores de prueba con historial (`inversor_demo` e `inversor_demo2`, contraseña `Demo12345`). Con los eventos realizados el análisis completo da **4 eventos**, ocupación promedio de **70.1 %**, ingresos por **$780,800**, ingreso por asistente de **$19.87**, costos por **$586,000** y un ROI global de **33.2 %**.
+`python manage.py cargar_demo` crea 3 gimnasios, 3 recintos, 4 eventos Realizados (A, B, C y D), 4 eventos Programados (E, F, G y H) y 2 inversores de prueba con historial (`inversor_demo` e `inversor_demo2`) y 1 organizador de prueba (`organizador_demo`, dueño de los eventos E y F), todos con contraseña `Demo12345`. Con los eventos realizados el análisis completo da **4 eventos**, ocupación promedio de **70.1 %**, ingresos por **$780,800**, ingreso por asistente de **$19.87**, costos por **$586,000** y un ROI global de **33.2 %**.
 Para crear usuarios Organizador o Inversor usa la pantalla de registro (la cédula debe ser válida, por ejemplo `1710034065`).
 
 ## 🔌 API del backend
@@ -173,8 +173,8 @@ Base: `http://localhost:8000/api/`. Todas las rutas (excepto registro y login) r
 | `GET /rendimiento/?desde=&hasta=&ciudad=&recinto=&evento=` | Resumen, detalle por evento y ranking de recintos | Cualquier usuario con sesión |
 | `GET /comparar/?ids=1,2,3` | Compara de 2 a 3 eventos Realizados | Cualquier usuario con sesión |
 | `/recintos/` | CRUD de recintos | Todos leen; escribe el Administrador |
-| `/eventos/` | CRUD de eventos | Administrador y Organizador |
-| `/ventas/?evento=<id>` | CRUD de ventas de un evento | Administrador y Organizador |
+| `/eventos/` | CRUD de eventos (el creador lo asigna el servidor) | Administrador (todos) y Organizador (lee todos, modifica solo los suyos) |
+| `/ventas/?evento=<id>` | CRUD de ventas de un evento | Administrador y Organizador (solo en sus eventos) |
 | `/gimnasios/` | CRUD de gimnasios | Administrador y Organizador |
 | `GET /eventos-abiertos/` | Eventos Programados abiertos a inversión | Cualquier usuario con sesión |
 | `/inversiones/` | Crear (solo Inversor), consultar y cancelar inversiones | Inversor (las suyas); Administrador y Organizador solo consultan |

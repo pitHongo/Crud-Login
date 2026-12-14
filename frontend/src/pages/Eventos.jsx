@@ -101,7 +101,7 @@ export default function Eventos() {
           <table className="tabla">
             <thead>
               <tr>
-                <th>Evento</th><th>Fecha</th><th>Recinto</th><th>Categoría</th><th>Estado</th>
+                <th>Evento</th><th>Creado por</th><th>Fecha</th><th>Recinto</th><th>Categoría</th><th>Estado</th>
                 <th className="num">Costo total</th><th className="num">Inversores</th><th className="num">Asistencia</th><th className="num">Acciones</th>
               </tr>
             </thead>
@@ -109,6 +109,7 @@ export default function Eventos() {
               {eventos.map(ev => (
                 <tr key={ev.id}>
                   <td>{ev.nombre}</td>
+                  <td>{ev.es_mio ? 'Tú' : ev.creador_nombre || 'Administrador'}</td>
                   <td>{fechaCorta(ev.fecha)}</td>
                   <td>{ev.recinto_nombre}</td>
                   <td>{ev.categoria_nombre}</td>
@@ -117,8 +118,15 @@ export default function Eventos() {
                   <td className="num">{ev.inversores} ({ev.porcentaje_invertido} %)</td>
                   <td className="num">{ev.asistencia.toLocaleString('en-US')}</td>
                   <td className="num acciones">
-                    <button className="btn-estado" onClick={() => setSeleccionado(ev.id)}>Gestionar</button>
-                    <button className="btn-eliminar" onClick={() => eliminar(ev)}>Eliminar</button>
+                    {/* Solo el dueño del evento (o el administrador) puede gestionarlo; el servidor también lo exige. */}
+                    {ev.puede_gestionar ? (
+                      <>
+                        <button className="btn-estado" onClick={() => setSeleccionado(ev.id)}>Gestionar</button>
+                        <button className="btn-eliminar" onClick={() => eliminar(ev)}>Eliminar</button>
+                      </>
+                    ) : (
+                      <span className="vacio">Solo lectura</span>
+                    )}
                   </td>
                 </tr>
               ))}
