@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import Navbar from '../components/Navbar'
-import { pedir, mensajeError } from '../api'
+import { pedir, mensajeError, sesion } from '../api'
 import { dinero, porcentaje, fechaCorta, roiTexto, claseRoi, ESTADOS, CATEGORIAS } from '../formato'
 
 // Historial del inversor: en qué eventos invirtió, cuánto y cuánto ganó. También permite invertir en un evento abierto.
@@ -9,6 +9,10 @@ export default function Inversiones() {
   const [abiertos, setAbiertos] = useState([])
   const [form, setForm] = useState({ evento: '', porcentaje: '' })
   const [error, setError] = useState('')
+  const claveDifuminados = `inversiones_difuminadas_${sesion.usuario()}`
+  const [difuminados, setDifuminados] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(claveDifuminados) || '[]') } catch { return [] }
+  })
 
   useEffect(() => { leer() }, [])
 
@@ -42,6 +46,19 @@ export default function Inversiones() {
     leer()
   }
 
+  function conservarEvento(id) {
+    const siguientes = difuminados.filter(x => x !== id)
+    setDifuminados(siguientes)
+    localStorage.setItem(claveDifuminados, JSON.stringify(siguientes))
+  }
+
+  function difuminarEvento(id) {
+    if (difuminados.includes(id)) return
+    const siguientes = [...difuminados, id]
+    setDifuminados(siguientes)
+    localStorage.setItem(claveDifuminados, JSON.stringify(siguientes))
+  }
+
   const resumen = historial?.resumen
 
   return (
@@ -67,7 +84,7 @@ export default function Inversiones() {
           {disponibles.map(e => <option key={e.id} value={e.id}>{e.nombre} · {fechaCorta(e.fecha)} · {e.categoria_nombre}</option>)}
         </select>
         <input type="number" min="0.01" max="100" step="0.01" placeholder="% del costo a invertir"
-               value={form.porcentaje} onChange={e => setForm({ ...form, porcentaje: e.target.value })} />
+          value={form.porcentaje} onChange={e => setForm({ ...form, porcentaje: e.target.value })} />
         <button type="submit">Invertir</button>
       </form>
       {elegido && (
@@ -91,21 +108,31 @@ export default function Inversiones() {
               </tr>
             </thead>
             <tbody>
-              {historial.inversiones.map(i => (
-                <tr key={i.id}>
-                  <td>{i.evento_nombre}</td>
-                  <td>{fechaCorta(i.evento_fecha)}</td>
-                  <td>{i.categoria}</td>
-                  <td><span className={`estado estado-${i.evento_estado}`}>{ESTADOS[i.evento_estado]}</span></td>
-                  <td className="num">{porcentaje(i.porcentaje)}</td>
-                  <td className="num">{dinero(i.monto_invertido)}</td>
-                  <td className={`num ${claseRoi(i.ganancia)}`}>{i.ganancia === null ? '-' : dinero(i.ganancia)}</td>
-                  <td className={`num ${claseRoi(i.roi)}`}>{roiTexto(i.roi)}</td>
-                  <td className="num acciones">
-                    {i.evento_estado === 'programado' && <button className="btn-eliminar" onClick={() => cancelar(i)}>Cancelar</button>}
-                  </td>
-                </tr>
-              ))}
+              {historial.inversiones.map(i => {
+                const estaDifuminado = difuminados.includes(i.id)
+                const tieneResultado = i.ganancia !== null && i.roi !== null
+                const esPositivo = tieneResultado && i.ganancia >= 0 && i.roi >= 0
+                return (
+                  <tr key={i.id} className={estaDifuminado ? 'fila-difuminada' : ''}>
+                    <td>{i.evento_nombre}</td>
+                    <td>{fechaCorta(i.evento_fecha)}</td>
+                    <td>{i.categoria}</td>
+                    <td><span className={`estado estado-${i.evento_estado}`}>{ESTADOS[i.evento_estado]}</span></td>
+                    <td className="num">{porcentaje(i.porcentaje)}</td>
+                    <td className="num">{dinero(i.monto_invertido)}</td>
+                    <td className={`num ${claseRoi(i.ganancia)}`}>{i.ganancia === null ? '-' : dinero(i.ganancia)}</td>
+                    <td className={`num ${claseRoi(i.roi)}`}>{roiTexto(i.roi)}</td>
+                    <td className="num acciones">
+                      {i.evento_estado === 'programado' && <button className="btn-eliminar" onClick={() => cancelar(i)}>Cancelar</button>}
+                      {tieneResultado && (
+                        esPositivo
+                          ? <button type="button" className="btn-si" onClick={() => conservarEvento(i.id)}>Sí</button>
+                          : <button type="button" className="btn-no" disabled={estaDifuminado} onClick={() => difuminarEvento(i.id)}>No</button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

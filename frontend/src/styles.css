@@ -16,6 +16,9 @@ li.baja-medica { border-left-color: #f44336; opacity: .7; }
 .acciones button { padding: 8px 12px; font-size: 12px; margin-left: 5px; }
 .btn-estado { background: #ff9800; } .btn-estado:hover { background: #e68a00; }
 .btn-eliminar, .btn-salir { background: #444; } .btn-eliminar:hover, .btn-salir:hover { background: #222; }
+.btn-si { background: #4caf50; } .btn-si:hover { background: #3d8b40; }
+.btn-no { background: #f44336; } .btn-no:hover { background: #d32f2f; }
+.fila-difuminada { opacity: 0.25; filter: blur(1.5px); pointer-events: none; user-select: none; }
 .error { background: #3b1114; color: #ff8a8a; padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 14px; }
 .ok { background: #12301a; color: #8aff9d; padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 14px; }
 .barra { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; color: #aaa; font-size: 14px; }
